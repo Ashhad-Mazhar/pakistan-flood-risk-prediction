@@ -6,26 +6,6 @@ This project builds a district-level flood-risk modeling workflow for Pakistan u
 2. If flooding happens, how large might the affected area be?
 3. What risk tier should be assigned for planning: `low`, `watch`, `warning`, or `severe`?
 
-## Modeling Approach
-
-The project uses a two-stage design:
-
-1. **Flood occurrence classifier**
-   - Target: `flood_occurred`
-   - Main model: gradient-boosted decision trees
-   - Training scope: monsoon-season rows
-   - Reason: non-monsoon rows have zero flood events in this dataset, so a full-year classifier would mostly learn the calendar instead of the hard flood-risk signal.
-
-2. **Flood severity regressor**
-   - Target: `log1p(flood_area_km2)` on positive flood rows
-   - Main model: gradient-boosted regression
-   - Reason: flood area is zero-inflated and highly skewed, so occurrence and severity are cleaner as separate tasks.
-
-3. **Risk-tier layer**
-   - Inputs: calibrated flood probability and predicted flood area
-   - Output: `low`, `watch`, `warning`, or `severe`
-   - Reason: emergency-planning decisions need an interpretable action tier, not just raw model scores.
-
 ## Dataset Description
 
 This project uses the **[Pakistan Flood Risk Dataset (GEE Derived)](https://www.kaggle.com/datasets/geeti23/pakistan-flood-risk-dataset-gee-derived)** from Kaggle. The dataset provides district-level daily flood-risk data for Pakistan, combining flood labels with environmental, terrain, hydrological, and remote-sensing indicators derived through Google Earth Engine.
@@ -46,6 +26,35 @@ The main feature groups used in this project include:
 | Flood labels  | Flood occurrence and affected flood area                   |
 
 The project treats the raw Kaggle files as read-only source data. The processed modeling table is generated locally by joining the raw sources, creating calendar fields, and adding 1-day lagged dynamic predictors for flood forecasting.
+
+## Modeling Approach
+
+The project uses a two-stage design:
+
+1. **Flood occurrence classifier**
+   - Target: `flood_occurred`
+   - Main model: gradient-boosted decision trees
+   - Training scope: monsoon-season rows
+   - Reason: non-monsoon rows have zero flood events in this dataset, so a full-year classifier would mostly learn the calendar instead of the hard flood-risk signal.
+
+2. **Flood severity regressor**
+   - Target: `log1p(flood_area_km2)` on positive flood rows
+   - Main model: gradient-boosted regression
+   - Reason: flood area is zero-inflated and highly skewed, so occurrence and severity are cleaner as separate tasks.
+
+3. **Risk-tier layer**
+   - Inputs: calibrated flood probability and predicted flood area
+   - Output: `low`, `watch`, `warning`, or `severe`
+   - Reason: emergency-planning decisions need an interpretable action tier, not just raw model scores.
+
+## Limitations
+
+* The dataset is GEE-derived, so high metrics may partly reflect how separable the dataset labels are from the available remote-sensing and hydrological features.
+* The model predicts **district-day risk**, not neighborhood-level or infrastructure-level exposure.
+* The main occurrence model is **monsoon-focused** because the dataset has no flood events outside monsoon season.
+* The severity model is trained only on positive flood rows, so area predictions are most meaningful after meaningful flood risk has already been identified.
+* Risk-tier thresholds are project-defined and could be adjusted for different planning preferences.
+* The dataset covers a limited historical window, with the final test split covering **2024–2025**.
 
 ## Project Structure
 
