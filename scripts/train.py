@@ -373,7 +373,7 @@ def main() -> None:
         risk_summary=risk_summary,
         rainfall_threshold=rainfall_threshold,
         probability_threshold=probability_threshold,
-        path=project_path("project_notes", "MODELING_FINDINGS.md"),
+        path=project_path("reports", "MODELING_FINDINGS.md"),
     )
 
     print("Occurrence metrics:")
