@@ -6,21 +6,6 @@ This project builds a district-level flood-risk modeling workflow for Pakistan u
 2. If flooding happens, how large might the affected area be?
 3. What risk tier should be assigned for planning: `low`, `watch`, `warning`, or `severe`?
 
-## Project Structure
-
-```text
-.
-├── data/
-│   ├── raw/                         # Kaggle dataset files go here locally
-│   └── processed/                   # Generated modeling table and feature schema
-├── src/flood_risk/                  # Reusable data, feature, model, evaluation, and risk logic
-├── scripts/                         # End-to-end commands
-├── configs/baseline.yaml            # Canonical feature, split, path, and risk-tier config
-├── reports/                         # Generated result tables
-├── models/                          # Saved model artifacts
-└── tests/                           # Small project logic tests
-```
-
 ## Modeling Approach
 
 The project uses a two-stage design:
@@ -41,25 +26,41 @@ The project uses a two-stage design:
    - Output: `low`, `watch`, `warning`, or `severe`
    - Reason: emergency-planning decisions need an interpretable action tier, not just raw model scores.
 
-## Data
+## Dataset Description
 
-The raw dataset comes from Kaggle:
+This project uses the **[Pakistan Flood Risk Dataset (GEE Derived)](https://www.kaggle.com/datasets/geeti23/pakistan-flood-risk-dataset-gee-derived)** from Kaggle. The dataset provides district-level daily flood-risk data for Pakistan, combining flood labels with environmental, terrain, hydrological, and remote-sensing indicators derived through Google Earth Engine.
 
-<https://www.kaggle.com/datasets/geeti23/pakistan-flood-risk-dataset-gee-derived>
+The raw data includes district-day records along with supporting national-day and static geographic features. These sources are joined into a single modeling table where each row represents a district on a specific date.
 
-The repository expects the Kaggle files to be placed directly inside:
+The main feature groups used in this project include:
+
+| Feature group | Examples                                                   |
+| ------------- | ---------------------------------------------------------- |
+| Rainfall      | Daily rainfall, rolling rainfall totals                    |
+| Vegetation    | NDVI-based indicators                                      |
+| Snow          | Snow-cover related variables                               |
+| Hydrology     | River and dam-related indicators                           |
+| Soil          | Soil moisture and soil condition features                  |
+| Terrain       | Elevation, slope, and other static geographic features     |
+| Calendar      | Month, monsoon-season indicator, and date-derived features |
+| Flood labels  | Flood occurrence and affected flood area                   |
+
+The project treats the raw Kaggle files as read-only source data. The processed modeling table is generated locally by joining the raw sources, creating calendar fields, and adding 1-day lagged dynamic predictors for flood forecasting.
+
+## Project Structure
 
 ```text
-data/raw/
+.
+├── data/
+│   ├── raw/                         # Kaggle dataset files go here locally
+│   └── processed/                   # Generated modeling table and feature schema
+├── src/flood_risk/                  # Reusable data, feature, model, evaluation, and risk logic
+├── scripts/                         # End-to-end commands
+├── configs/baseline.yaml            # Canonical feature, split, path, and risk-tier config
+├── reports/                         # Generated result tables
+├── models/                          # Saved model artifacts
+└── tests/                           # Small project logic tests
 ```
-
-After setup, this file should exist:
-
-```text
-data/raw/flood_daily_fixed.csv
-```
-
-The raw files are treated as read-only source data. Generated files go into `data/processed/`, `models/`, and `reports/tables/`.
 
 ## Environment Setup
 
