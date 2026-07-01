@@ -47,6 +47,47 @@ The project uses a two-stage design:
    - Output: `low`, `watch`, `warning`, or `severe`
    - Reason: emergency-planning decisions need an interpretable action tier, not just raw model scores.
 
+## Results
+
+The final models were evaluated on a held-out **2024–2025** test split. The occurrence model was evaluated on monsoon-season district-days, and the severity model was evaluated on positive flood rows.
+
+### Flood Occurrence
+
+The main occurrence model is a calibrated gradient-boosted classifier. The binary threshold was selected on the 2023 validation split by maximizing F1.
+
+| Metric      | Test Value |
+| ----------- | ---------: |
+| ROC-AUC     |     0.9806 |
+| PR-AUC      |     0.9928 |
+| Brier score |     0.0451 |
+| Precision   |     0.9500 |
+| Recall      |     0.9733 |
+| F1          |     0.9615 |
+
+### Flood Severity
+
+The severity model predicts `log1p(flood_area_km2)` for positive flood rows.
+
+| Metric                |  Test Value |
+| --------------------- | ----------: |
+| MAE                   | 25.3273 km² |
+| RMSE                  | 57.9550 km² |
+| Median absolute error |  5.0023 km² |
+| R²                    |      0.8516 |
+
+### Risk Tiers
+
+The risk-tier layer combines calibrated flood probability and predicted flood area into `low`, `watch`, `warning`, and `severe`.
+
+| Risk tier |   Rows | Actual flood rate | Mean actual area | Mean predicted area | Mean probability |
+| --------- | -----: | ----------------: | ---------------: | ------------------: | ---------------: |
+| low       |  5,538 |             5.81% |       0.1574 km² |          1.5523 km² |           0.0309 |
+| watch     |    934 |            28.80% |       0.5782 km² |          0.9397 km² |           0.3064 |
+| warning   | 17,863 |            93.69% |      25.4575 km² |         18.1766 km² |           0.9393 |
+| severe    |  4,701 |           100.00% |     283.1942 km² |        263.2620 km² |           0.9996 |
+
+The tiers increase cleanly in actual flood rate, from **5.81%** in `low` to **100.00%** in `severe`, while the `severe` tier captures much larger flood-area events.
+
 ## Limitations
 
 * The dataset is GEE-derived, so high metrics may partly reflect how separable the dataset labels are from the available remote-sensing and hydrological features.
