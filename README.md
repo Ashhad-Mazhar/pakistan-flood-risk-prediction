@@ -1,0 +1,205 @@
+# Pakistan Flood Risk ML Project
+
+This project builds a district-level flood-risk modeling workflow for Pakistan using the Kaggle **Pakistan Flood Risk Dataset (GEE Derived)**. The goal is to turn daily rainfall, vegetation, snow, river, dam, soil, terrain, and flood-label data into an operational model that can answer three practical questions for a district-date:
+
+1. Is flooding likely during monsoon season?
+2. If flooding happens, how large might the affected area be?
+3. What risk tier should be assigned for planning: `low`, `watch`, `warning`, or `severe`?
+
+## Project Structure
+
+```text
+.
+├── data/
+│   ├── raw/                         # Kaggle dataset files go here locally
+│   └── processed/                   # Generated modeling table and feature schema
+├── src/flood_risk/                  # Reusable data, feature, model, evaluation, and risk logic
+├── scripts/                         # End-to-end commands
+├── configs/baseline.yaml            # Canonical feature, split, path, and risk-tier config
+├── reports/                         # Generated result tables
+├── models/                          # Saved model artifacts
+└── tests/                           # Small project logic tests
+```
+
+## Modeling Approach
+
+The project uses a two-stage design:
+
+1. **Flood occurrence classifier**
+   - Target: `flood_occurred`
+   - Main model: gradient-boosted decision trees
+   - Training scope: monsoon-season rows
+   - Reason: non-monsoon rows have zero flood events in this dataset, so a full-year classifier would mostly learn the calendar instead of the hard flood-risk signal.
+
+2. **Flood severity regressor**
+   - Target: `log1p(flood_area_km2)` on positive flood rows
+   - Main model: gradient-boosted regression
+   - Reason: flood area is zero-inflated and highly skewed, so occurrence and severity are cleaner as separate tasks.
+
+3. **Risk-tier layer**
+   - Inputs: calibrated flood probability and predicted flood area
+   - Output: `low`, `watch`, `warning`, or `severe`
+   - Reason: emergency-planning decisions need an interpretable action tier, not just raw model scores.
+
+## Data
+
+The raw dataset comes from Kaggle:
+
+<https://www.kaggle.com/datasets/geeti23/pakistan-flood-risk-dataset-gee-derived>
+
+The repository expects the Kaggle files to be placed directly inside:
+
+```text
+data/raw/
+```
+
+After setup, this file should exist:
+
+```text
+data/raw/flood_daily_fixed.csv
+```
+
+The raw files are treated as read-only source data. Generated files go into `data/processed/`, `models/`, and `reports/tables/`.
+
+## Environment Setup
+
+This project uses `uv`.
+
+```bash
+uv sync
+```
+
+For local commands, use:
+
+```bash
+uv run python <script>
+```
+
+## Download The Kaggle Data
+
+1. Open the Kaggle dataset page.
+2. Download and unzip the dataset.
+3. Move all unzipped files directly into `data/raw/`.
+
+## Workflow 1: Process Data And Train From Scratch
+
+Use this section when you want to rebuild the project end to end from raw Kaggle files.
+
+### 1. Build The Processed Modeling Table
+
+```bash
+uv run python scripts/build_dataset.py
+```
+
+This reads the raw files from `data/raw/`, joins the district-day and national-day sources, creates calendar features, creates 1-day lagged predictors, and writes:
+
+```text
+data/processed/district_day_modeling_table.parquet
+data/processed/feature_schema.json
+```
+
+### 2. Train The Models
+
+```bash
+uv run python scripts/train.py
+```
+
+This trains:
+
+- a rainfall-threshold baseline
+- a logistic-regression occurrence baseline
+- a gradient-boosted flood occurrence classifier
+- an isotonic probability calibrator
+- a median-area severity baseline
+- a gradient-boosted flood severity regressor
+
+The training script uses a time split:
+
+```text
+Train:      2017-2022
+Validation: 2023
+Test:       2024-2025
+```
+
+It writes model artifacts to:
+
+```text
+models/
+```
+
+and result tables to:
+
+```text
+reports/tables/
+```
+
+It also regenerates:
+
+```text
+project_notes/MODELING_FINDINGS.md
+```
+
+### 3. Print The Saved Evaluation Tables
+
+```bash
+uv run python scripts/evaluate.py
+```
+
+This prints the saved occurrence metrics, severity metrics, and risk-tier summary from `reports/tables/`.
+
+### 4. Run Tests
+
+```bash
+uv run pytest
+```
+
+The tests check risk-tier logic, raw/processed data contracts, saved model artifacts, feature-schema consistency, and minimum expected model-quality thresholds from the generated evaluation tables.
+
+## Workflow 2: Run The Existing Saved Models
+
+Use this section when the processed table and saved model artifacts already exist and you want to generate predictions without retraining.
+
+Required files:
+
+```text
+data/processed/district_day_modeling_table.parquet
+data/processed/feature_schema.json
+models/occurrence_boosted.joblib
+models/occurrence_calibrator.joblib
+models/severity_boosted.joblib
+models/model_metadata.json
+```
+
+If `data/processed/` does not exist yet, run the data-processing step first:
+
+```bash
+uv run python scripts/build_dataset.py
+```
+
+Then generate predictions with the existing trained models:
+
+```bash
+uv run python scripts/predict.py
+```
+
+By default, this scores monsoon-season rows only, because the occurrence model was designed around the EDA finding that floods occur only in monsoon rows in this dataset.
+
+To score specific years:
+
+```bash
+uv run python scripts/predict.py --years 2024 2025
+```
+
+To score all seasons:
+
+```bash
+uv run python scripts/predict.py --all-seasons
+```
+
+The prediction output is written to:
+
+```text
+reports/tables/existing_model_predictions.csv
+```
+
+The output includes district/date identifiers, actual labels where available, predicted flood probability, predicted flood area, predicted binary flood label, and the operational risk tier.

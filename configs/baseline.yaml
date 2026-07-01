@@ -1,0 +1,89 @@
+# Baseline configuration for the Pakistan flood-risk ML project.
+#
+# This file defines the canonical first model pipeline: a 1-day-ahead,
+# monsoon-aware occurrence classifier plus positive-flood severity regressor.
+
+project:
+  name: pakistan-district-flood-risk
+  forecast_horizon_days: 1
+  target_table: data/raw/flood_daily_fixed.csv
+
+splits:
+  train_years: [2017, 2018, 2019, 2020, 2021, 2022]
+  validation_years: [2023]
+  test_years: [2024, 2025]
+
+targets:
+  occurrence: flood_occurred
+  severity: flood_area_km2
+  severity_transform: log1p
+
+join_keys:
+  district_day: [province, district, date]
+  district_static: [province, district]
+  national_day: [date]
+
+input_files:
+  flood: data/raw/flood_daily_fixed.csv
+  rainfall: data/raw/rainfall_daily_clean.csv
+  ndvi: data/raw/ndvi_daily_clean.csv
+  snow: data/raw/snow_cover_daily_fixed.csv
+  soil: data/raw/soil_types_clean.csv
+  topography: data/raw/topography_landcover_clean.csv
+  river: data/raw/river_stations_daily_fixed.csv
+  dam: data/raw/dam_level_daily_clean.csv
+
+features:
+  categorical:
+    - province
+    - district
+    - soil_texture_name
+  calendar:
+    - month
+    - day_of_year
+    - is_monsoon_season
+  dynamic_numeric:
+    - rainfall_mm
+    - rainfall_mm_log1p
+    - rainfall_3day_rolling_mm
+    - rainfall_7day_rolling_mm
+    - ndvi_value
+    - snow_cover_pct
+    - snow_present
+    - river_total_inflow_cusecs
+    - river_total_outflow_cusecs
+    - river_max_inflow_cusecs
+    - river_max_outflow_cusecs
+    - tarbela_water_level_ft
+    - tarbela_inflow_cusecs
+    - tarbela_outflow_cusecs
+    - nowshera_kabul_inflow_cusecs
+    - mangla_water_level_ft
+    - mangla_inflow_cusecs
+    - mangla_outflow_cusecs
+    - marala_chenab_inflow_cusecs
+  static_numeric:
+    - lat
+    - lon
+    - landcover_max
+    - landcover_mean
+    - landcover_min
+    - soil_oc_max
+    - soil_oc_mean
+    - soil_oc_min
+    - elevation_max_m
+    - elevation_mean_m
+    - elevation_min_m
+    - slope_max_deg
+    - slope_mean_deg
+    - has_below_sea_level_area
+    - elevation_min_m_clipped
+    - soil_texture_id
+    - is_mixed_soil_type
+
+risk_tiers:
+  watch_probability: 0.25
+  warning_probability: 0.50
+  severe_probability: 0.70
+  warning_area_km2: 25
+  severe_area_km2: 100
